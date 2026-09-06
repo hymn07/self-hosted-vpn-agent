@@ -1,0 +1,49 @@
+# SPDX-License-Identifier: CC-BY-NC-SA-4.0
+# Derived from HiddifyPanel v12.3.3 (cf2e60de038c7d658d2bf4b2d84c7b433e3c918d).
+# Apply after clash-cn-rules.patch; domain payloads require behavior: domain.
+
+--- a/hiddifypanel/panel/user/templates/clash_config.yml
++++ b/hiddifypanel/panel/user/templates/clash_config.yml
+@@ -135,6 +135,31 @@
+ #   %endfor
+ #   %endfor
+ rule-providers:
++  # vpn-agent: domain-rules-v1
++  private:
++    type: http
++    behavior: domain
++    format: yaml
++    url: "https://cdn.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/private.txt"
++    path: ./ruleset/private.yaml
++    interval: 86400
++
++  direct:
++    type: http
++    behavior: domain
++    format: yaml
++    url: "https://cdn.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/direct.txt"
++    path: ./ruleset/direct.yaml
++    interval: 86400
++
++  proxy:
++    type: http
++    behavior: domain
++    format: yaml
++    url: "https://cdn.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/proxy.txt"
++    path: ./ruleset/proxy.yaml
++    interval: 86400
++
+ {% if hconfig(ConfigEnum.country) in ["ir","zh","ru"] %}
+   geoip_{{hconfig(ConfigEnum.country)|replace('zh', 'cn')}}:
+     type: http
+@@ -198,6 +223,10 @@
+   - IP-CIDR,192.168.0.0/16,DIRECT,no-resolve
+   - IP-CIDR,100.64.0.0/10,DIRECT,no-resolve
+   - IP-CIDR6,fe80::/10,DIRECT,no-resolve
++  # 域名规则先于 GEOIP，避免国外域名被解析结果误判为直连
++  - RULE-SET,private,DIRECT
++  - RULE-SET,direct,DIRECT
++  - RULE-SET,proxy,PROXY
+   - DOMAIN-SUFFIX,cn,DIRECT
+   - GEOIP,CN,DIRECT
+   - DOMAIN,{{hconfigs[ConfigEnum.telegram_fakedomain]}},DIRECT

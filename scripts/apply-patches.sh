@@ -41,7 +41,9 @@ fi
 echo "Hiddify 版本文件与 Python 包一致: $EXPECTED_VERSION"
 
 WORK_DIR="$(mktemp -d)" || fail "无法创建临时目录"
-BACKUP_DIR="$HIDDIFY_ROOT/vpn-agent-backups/$(date +%Y%m%d-%H%M%S)"
+BACKUP_ROOT="$HIDDIFY_ROOT/vpn-agent-backups"
+mkdir -p "$BACKUP_ROOT" || fail "无法创建备份根目录"
+BACKUP_DIR="$(mktemp -d "$BACKUP_ROOT/$(date +%Y%m%d-%H%M%S)-XXXXXX")" || fail "无法创建独立备份目录"
 cleanup() {
   rm -rf "$WORK_DIR"
 }
@@ -74,7 +76,7 @@ apply_one() {
     [ -f "$SITE_PACKAGES/$relative_file" ] || fail "$patch_name 目标不存在: $relative_file"
   done < "$targets_file"
 
-  if ! (cd "$SITE_PACKAGES" && patch -p1 --dry-run < "$patch_file") >"$WORK_DIR/dry-run.log" 2>&1; then
+  if ! (cd "$SITE_PACKAGES" && patch --batch --forward --fuzz=0 -p1 --dry-run < "$patch_file") >"$WORK_DIR/dry-run.log" 2>&1; then
     tail -10 "$WORK_DIR/dry-run.log" >&2
     rollback_all || true
     fail "$patch_name dry-run 失败；停止，不继续应用其他补丁"
@@ -89,7 +91,7 @@ apply_one() {
     fi
   done < "$targets_file"
 
-  if ! (cd "$SITE_PACKAGES" && patch -p1 < "$patch_file") >"$WORK_DIR/apply.log" 2>&1; then
+  if ! (cd "$SITE_PACKAGES" && patch --batch --forward --fuzz=0 -p1 < "$patch_file") >"$WORK_DIR/apply.log" 2>&1; then
     tail -10 "$WORK_DIR/apply.log" >&2
     rollback_all || true
     fail "$patch_name 应用失败，已尝试恢复本次运行的全部补丁"
@@ -120,6 +122,18 @@ if need_patch "hiddifypanel/panel/user/templates/clash_config.yml" "国内直连
   apply_one "clash-cn-rules.patch"
 else
   echo "[SKIP] 国内直连补丁已存在"
+fi
+
+if need_patch "hiddifypanel/panel/user/templates/clash_config.yml" "vpn-agent: domain-rules-v1"; then
+  apply_one "clash-domain-rules.patch"
+else
+  # 有标记但被手工改坏（例如 domain 改回 classical）时不能静默跳过。
+  if ! (cd "$SITE_PACKAGES" && patch --batch --fuzz=0 -R -p1 --dry-run \
+    < "$PATCH_DIR/clash-domain-rules.patch") >"$WORK_DIR/domain-check.log" 2>&1; then
+    rollback_all || true
+    fail "域名规则补丁标记存在但内容不匹配；保留自定义模板并人工核对"
+  fi
+  echo "[SKIP] 域名规则集补丁已存在且内容匹配"
 fi
 
 if need_patch "hiddifypanel/panel/user/user.py" "自定义订阅名"; then

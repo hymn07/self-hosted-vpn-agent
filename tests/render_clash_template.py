@@ -7,7 +7,7 @@ import jinja2
 import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from clash_subscription import validate_groups
+from clash_subscription import validate_groups, validate_routing
 
 
 class Enum:
@@ -29,6 +29,7 @@ def check_template(path):
                 mode="all", hash="example", phttp=80, ptls=443, port=443, hconfigs=values, hconfig=values.get,
                 ConfigEnum=Enum(), link_maker=SimpleNamespace(clash=clash))
             validate_groups(yaml.safe_load(output))
+            validate_routing(yaml.safe_load(output))
     print("动态节点与代理组模板渲染验证通过")
 
 

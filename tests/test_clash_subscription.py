@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from clash_subscription import validate_groups
+from clash_subscription import validate_groups, validate_routing
 
 
 def subscription(names=None):
@@ -39,6 +39,43 @@ class GroupTests(unittest.TestCase):
             mutate(cfg)
             with self.assertRaises(ValueError):
                 validate_groups(cfg)
+
+
+def routing_subscription():
+    cfg = subscription()
+    cfg["rule-providers"] = {n: {
+        "type": "http", "behavior": "domain", "format": "yaml",
+        "url": f"https://cdn.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/{n}.txt",
+        "path": f"./ruleset/{n}.yaml", "interval": 86400,
+    } for n in ("private", "direct", "proxy")}
+    cfg["rules"] = [
+        "IP-CIDR,127.0.0.0/8,DIRECT,no-resolve", "IP-CIDR,10.0.0.0/8,DIRECT,no-resolve",
+        "IP-CIDR,172.16.0.0/12,DIRECT,no-resolve", "IP-CIDR,192.168.0.0/16,DIRECT,no-resolve",
+        "IP-CIDR,100.64.0.0/10,DIRECT,no-resolve", "IP-CIDR6,fe80::/10,DIRECT,no-resolve",
+        "RULE-SET,private,DIRECT", "RULE-SET,direct,DIRECT", "RULE-SET,proxy,PROXY",
+        "DOMAIN-SUFFIX,cn,DIRECT", "GEOIP,CN,DIRECT", "MATCH,PROXY",
+    ]
+    return cfg
+
+
+class RoutingTests(unittest.TestCase):
+    def test_correct_domain_providers(self):
+        validate_routing(routing_subscription())
+
+    def test_reject_wrong_behavior_format_order_and_site_workaround(self):
+        for mutate in (
+            lambda c: c["rule-providers"]["proxy"].update(behavior="classical"),
+            lambda c: c["rule-providers"]["direct"].update(format="text"),
+            lambda c: c["rule-providers"]["private"].update(path="./ruleset/proxy.yaml"),
+            lambda c: c["rules"].insert(0, "GEOIP,CN,DIRECT"),
+            lambda c: c["rules"].insert(8, "DOMAIN-SUFFIX,example.com,PROXY"),
+            lambda c: c["rules"].insert(-1, "RULE-SET,missing,PROXY"),
+            lambda c: c["rules"].__setitem__(-1, "MATCH,DIRECT"),
+        ):
+            cfg = routing_subscription()
+            mutate(cfg)
+            with self.assertRaises(ValueError):
+                validate_routing(cfg)
 
 
 if __name__ == "__main__":

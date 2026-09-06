@@ -161,6 +161,7 @@ def main() -> int:
         f"- Accounts: {len(accounts)}",
         f"- Health check: {'PASS' if args.validated else 'PENDING'}",
         f"- Subscription verification: {'PASS' if args.validated else 'PENDING'}",
+        "- Client routing verification: PENDING（须另行记录客户端实际加载、连接命中和用户体验；服务器验证不能代替）",
         "",
         "## Accounts",
         "",

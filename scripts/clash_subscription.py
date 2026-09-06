@@ -42,12 +42,50 @@ def main():
     try:
         config = yaml.safe_load(Path(sys.argv[1]).read_text(encoding="utf-8"))
         validate_groups(config)
+        validate_routing(config)
     except (OSError, ValueError, yaml.YAMLError, IndexError):
         # YAML exceptions can include source lines containing subscription credentials.
-        print("[FAIL] Clash/Mihomo YAML 或代理组结构无效", file=sys.stderr)
+        print("[FAIL] Clash/Mihomo YAML、代理组或域名规则集无效", file=sys.stderr)
         return 1
-    print("[PASS] Clash/Mihomo YAML 与动态代理组结构有效")
+    print("[PASS] Clash/Mihomo YAML、动态代理组与域名规则集有效（尚非客户端运行时验证）")
     return 0
+
+
+def validate_routing(config):
+    providers = config.get("rule-providers")
+    if not isinstance(providers, dict):
+        raise ValueError("缺少 rule-providers")
+    for name in ("private", "direct", "proxy"):
+        p = providers.get(name)
+        expected = {
+            "type": "http", "behavior": "domain", "format": "yaml",
+            "url": f"https://cdn.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/{name}.txt",
+            "path": f"./ruleset/{name}.yaml", "interval": 86400,
+        }
+        if not isinstance(p, dict) or any(p.get(k) != v for k, v in expected.items()):
+            raise ValueError("域名规则集类型、格式、来源或缓存配置错误")
+    prefix = [
+        "IP-CIDR,127.0.0.0/8,DIRECT,no-resolve",
+        "IP-CIDR,10.0.0.0/8,DIRECT,no-resolve",
+        "IP-CIDR,172.16.0.0/12,DIRECT,no-resolve",
+        "IP-CIDR,192.168.0.0/16,DIRECT,no-resolve",
+        "IP-CIDR,100.64.0.0/10,DIRECT,no-resolve",
+        "IP-CIDR6,fe80::/10,DIRECT,no-resolve",
+        "RULE-SET,private,DIRECT", "RULE-SET,direct,DIRECT", "RULE-SET,proxy,PROXY",
+        "DOMAIN-SUFFIX,cn,DIRECT", "GEOIP,CN,DIRECT",
+    ]
+    rules = config.get("rules")
+    if not isinstance(rules, list) or rules[:len(prefix)] != prefix or rules[-1:] != ["MATCH,PROXY"]:
+        raise ValueError("规则顺序错误或缺少 MATCH,PROXY")
+    if any(not isinstance(r, str) for r in rules):
+        raise ValueError("规则必须是字符串")
+    if any(r.startswith(("DOMAIN,", "DOMAIN-SUFFIX,", "DOMAIN-KEYWORD,"))
+           and r.endswith(",PROXY") for r in rules):
+        raise ValueError("禁止以单站点代理规则代替通用规则集")
+    for rule in rules:
+        parts = rule.split(",")
+        if parts[0] == "RULE-SET" and (len(parts) < 3 or parts[1] not in providers):
+            raise ValueError("RULE-SET 引用了未定义的 provider")
 
 
 if __name__ == "__main__":

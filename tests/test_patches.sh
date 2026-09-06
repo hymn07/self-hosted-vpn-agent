@@ -83,13 +83,11 @@ PY
 
 "$PYTHON_BIN" "$ROOT/tests/verify_patch_application.py" "$UPSTREAM_DIR"
 
-for patch_file in "$ROOT"/patches/*.patch; do
-  patch -d "$UPSTREAM_DIR" -p1 --dry-run <"$patch_file"
-done
-
 if [ "$OWNS_UPSTREAM" = "true" ]; then
+  # 字典序确保 cn 基础补丁先于 domain 增量补丁；每次先 dry-run 再应用。
   for patch_file in "$ROOT"/patches/*.patch; do
-    patch --quiet -d "$UPSTREAM_DIR" -p1 <"$patch_file"
+    patch --batch --forward --fuzz=0 -d "$UPSTREAM_DIR" -p1 --dry-run <"$patch_file"
+    patch --quiet --batch --forward --fuzz=0 -d "$UPSTREAM_DIR" -p1 <"$patch_file"
   done
   "$PYTHON_BIN" -m py_compile \
     "$UPSTREAM_DIR/hiddifypanel/models/admin.py" \

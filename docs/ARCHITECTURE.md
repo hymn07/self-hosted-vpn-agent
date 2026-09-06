@@ -96,6 +96,8 @@ Clash/Mihomo 订阅只生成两个代理组：`PROXY`（select）可选择 `AUTO
 
 ## 已知限制
 
+Clash/Mihomo 增量域名补丁使用 Loyalsoldier private/direct/proxy（domain/yaml），优先于 GeoIP。服务器订阅结构验证与客户端运行时验收分开；未完成客户端测试时报告 PENDING。具体顺序、第三方依赖及回滚见 [CLIENT_ROUTING.md](CLIENT_ROUTING.md)。
+
 - sslip.io 是第三方免费服务；可换成自有域名。
 - 单机 Lightsail 没有高可用；实例或 IP 故障会中断。
 - Hiddify 代码补丁会被升级覆盖。

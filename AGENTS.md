@@ -89,6 +89,7 @@ deliver      -> 生成并下载 .local/ 部署资料
 | 实例 Running 但所有端口 timeout | 先排除启动、服务、防火墙和临时网络异常；多网络复测后若仍不可达，再走 Static IP 更换流程 |
 | `geoip_cn not found` | 保持 country=UN 并检查 clash-cn-rules patch |
 | 国内站点错误走代理 | 检查订阅中的 `GEOIP,CN,DIRECT` |
+| 国外域名误命中 GeoIP CN / RuleSet 存在却不生效 | 按 `docs/CLIENT_ROUTING.md` 检查 runtime 数量、domain/yaml 格式和连接命中，不加单站点补丁 |
 
 遇到文档外错误：暂停变更，收集版本、日志和可复现步骤，提出修复并补测试，不静默绕过。
 
@@ -98,6 +99,7 @@ deliver      -> 生成并下载 .local/ 部署资料
 
 - [ ] `scripts/health-check.sh` 零失败；
 - [ ] `scripts/verify-subscription.sh` 对配置中的每个账户零失败；
+- [ ] Clash/Mihomo 仅 PROXY/AUTO 两组；按 `docs/CLIENT_ROUTING.md` 验证实际加载及连接，未测时交付报告标记客户端验收 PENDING，不与服务器 PASS 混淆；
 - [ ] Lightsail 入站规则与已启用协议一致：TCP 22/80/443、UDP 443；仅启用 Hysteria2 时开放 UDP 35952-35953；
 - [ ] 无 `default` 匿名账户，每个配置账户有独立 UUID 与正确配额；
 - [ ] 公网 HTTPS 证书严格验证通过；

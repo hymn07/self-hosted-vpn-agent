@@ -16,6 +16,8 @@ When deployment is complete, you receive:
 
 The server runs in your own AWS account. You control the users and subscriptions, and your traffic does not pass through infrastructure operated by this project's maintainer.
 
+Clash/Mihomo subscriptions offer manual node selection, automatic latency-based selection, and maintained domain rule sets. Subscription checks and actual client routing tests are reported separately; see [client routing verification (Chinese)](docs/CLIENT_ROUTING.md). This does not change the Shadowrocket subscription format.
+
 ## What You Need
 
 You only need:

@@ -199,6 +199,8 @@ sudo bash /opt/vpn-deploy/scripts/diagnose-resources.sh "24 hours ago"
 
 ## Phase 7：生成并下载交付物
 
+交付前，若已导入 Clash/Mihomo 订阅，在 Agent 本机按 [客户端分流验收](CLIENT_ROUTING.md) 运行 `verify-clash-runtime.py`，确认 provider 非零；加 `--probe` 核对实际连接命中。没有客户端或 controller 条件时记录客户端验收 PENDING，不影响生成部署资料，但不得宣称客户端分流已通过。这不代表 Shadowrocket 分流已验证。
+
 服务器上：
 
 ```bash

@@ -1,5 +1,9 @@
 # Third-Party Notices
 
+## External routing data
+
+Generated Clash/Mihomo configurations reference [Loyalsoldier/clash-rules](https://github.com/Loyalsoldier/clash-rules), fetched by the client from jsDelivr. Rule datasets are not bundled in this repository; upstream data and its source datasets remain subject to their respective licenses. This external dependency can change independently of this repository.
+
 ## HiddifyPanel patch context
 
 The files under `patches/` contain contextual excerpts derived from:

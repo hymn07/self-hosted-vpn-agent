@@ -28,10 +28,13 @@ sudo bash /opt/vpn-deploy/scripts/apply-patches.sh \
 | `hiddify-12.3.3-adminuser.patch` | 修复特定 AdminUser AttributeError 导致的面板 500 |
 | `friendly-node-names.patch` | 使用配置的通用前缀生成 Reality/Hysteria2 节点名 |
 | `clash-cn-rules.patch` | 为 Mihomo/Clash 订阅加入私网与中国 IP 直连规则 |
+| `clash-domain-rules.patch` | 在 cn 基础补丁之后加入 domain/yaml 远程域名规则集，先于 GeoIP 匹配 |
 | `clash-proxy-groups.patch` | 简化为 PROXY 手动选择与 AUTO 延迟测试；节点列表动态生成 |
 | `subscription-customization.patch` | 使用配置的订阅名，并建议客户端每 24 小时更新 |
 
 ## 回滚
+
+域名规则使用独立标记增量安装；不要因旧模板含“国内直连规则”就跳过新规则集。未知手工模板冲突、或已有域名标记但内容不符时停止，不直接覆盖。每次备份目录带唯一后缀，避免同秒重跑混用备份。
 
 应用日志会显示备份时间戳。先停面板，逐个将该时间戳目录中的文件恢复到相同相对路径，再启动面板并运行健康/订阅验证。不要删除其他时间戳备份。
 
