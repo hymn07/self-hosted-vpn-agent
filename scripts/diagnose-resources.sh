@@ -25,9 +25,12 @@ section "监听端口"
 ss -lntup || true
 
 section "相关进程"
-ps axo pid,stat,%cpu,%mem,rss,etimes,command --sort=-rss |
-  grep -Ei 'PID|hiddify|xray|sing-box|singbox|hysteria|haproxy|nginx|redis|maria|celery|unattended|apt' |
-  grep -v grep || true
+process_ids="$(pgrep -d, -f 'hiddify|xray|sing-box|singbox|hysteria|haproxy|nginx|redis|maria|celery|unattended|apt' || true)"
+if [ -n "$process_ids" ]; then
+  ps -p "$process_ids" -o pid,stat,%cpu,%mem,rss,etimes,command --sort=-rss || true
+else
+  echo "未发现相关进程"
+fi
 
 section "运行时间与最近重启"
 uptime || true

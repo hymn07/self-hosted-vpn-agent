@@ -84,7 +84,8 @@ with open(path, "w", encoding="utf-8") as stream:
 PY
 
 export PATH="$FAKE_BIN:$PATH"
-export HIDDIFY_PYTHON="$(command -v python3)"
+HIDDIFY_PYTHON="$(command -v python3)"
+export HIDDIFY_PYTHON
 export VPN_SWAP_FILE="$TEST_DIR/swapfile"
 export VPN_FSTAB_FILE="$TEST_DIR/fstab"
 export VPN_APT_POLICY_FILE="$TEST_DIR/apt-policy"
