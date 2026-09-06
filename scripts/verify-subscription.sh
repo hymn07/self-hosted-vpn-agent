@@ -100,24 +100,11 @@ while IFS=$'\t' read -r user_uuid user_name; do
     continue
   fi
 
-  if "$PYTHON_BIN" - "$clash_file" <<'PY'
-import sys
-
-import yaml
-
-with open(sys.argv[1], encoding="utf-8") as stream:
-    config = yaml.safe_load(stream)
-if not isinstance(config, dict):
-    raise SystemExit("Clash 配置根节点不是 mapping")
-if not isinstance(config.get("proxies"), list) or not config["proxies"]:
-    raise SystemExit("Clash 配置缺少非空 proxies 列表")
-if not isinstance(config.get("rules"), list) or not config["rules"]:
-    raise SystemExit("Clash 配置缺少非空 rules 列表")
-PY
+  if "$PYTHON_BIN" "$SCRIPT_DIR/clash_subscription.py" "$clash_file"
   then
-    pass "$user_name: Clash/Mihomo YAML 结构有效"
+    pass "$user_name: Clash/Mihomo YAML 与动态代理组有效"
   else
-    fail "$user_name: Clash/Mihomo YAML 结构无效"
+    fail "$user_name: Clash/Mihomo YAML 或动态代理组无效"
   fi
 
   if curl --fail --silent --show-error --location \

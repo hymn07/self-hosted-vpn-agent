@@ -1,0 +1,54 @@
+#!/usr/bin/env python3
+"""Validate generated Clash/Mihomo subscriptions without exposing credentials."""
+
+import sys
+from pathlib import Path
+
+import yaml
+
+
+def validate_groups(config):
+    if not isinstance(config, dict):
+        raise ValueError("Clash 配置根节点不是 mapping")
+    proxies = config.get("proxies")
+    if not isinstance(proxies, list) or not proxies:
+        raise ValueError("Clash 配置缺少非空 proxies 列表")
+    names = [p.get("name") if isinstance(p, dict) else None for p in proxies]
+    if any(not isinstance(n, str) or not n for n in names):
+        raise ValueError("节点名称必须是非空字符串")
+    if len(set(names)) != len(names) or set(names) & {"PROXY", "AUTO", "DIRECT", "REJECT"}:
+        raise ValueError("节点名称重复或与代理组/内置策略冲突")
+    groups = config.get("proxy-groups")
+    if not isinstance(groups, list) or len(groups) != 2:
+        raise ValueError("订阅必须仅含 PROXY 和 AUTO 两个代理组")
+    if any(not isinstance(g, dict) for g in groups):
+        raise ValueError("代理组必须是 mapping")
+    by_name = {g.get("name"): g for g in groups if isinstance(g.get("name"), str)}
+    if set(by_name) != {"PROXY", "AUTO"}:
+        raise ValueError("代理组名称必须为 PROXY 和 AUTO")
+    select, auto = by_name["PROXY"], by_name["AUTO"]
+    if select.get("type") != "select" or select.get("proxies") != ["AUTO", *names]:
+        raise ValueError("PROXY 应可选择 AUTO 和全部实际节点")
+    if auto.get("type") != "url-test" or auto.get("proxies") != names:
+        raise ValueError("AUTO 应直接测试全部实际节点，不嵌套其他组")
+    if (auto.get("url") != "http://cp.cloudflare.com" or auto.get("interval") != 300
+            or auto.get("tolerance") != 100 or auto.get("lazy") is not True):
+        raise ValueError("AUTO 测试参数不符合订阅模板")
+    if not isinstance(config.get("rules"), list) or not config["rules"]:
+        raise ValueError("Clash 配置缺少非空 rules 列表")
+
+
+def main():
+    try:
+        config = yaml.safe_load(Path(sys.argv[1]).read_text(encoding="utf-8"))
+        validate_groups(config)
+    except (OSError, ValueError, yaml.YAMLError, IndexError):
+        # YAML exceptions can include source lines containing subscription credentials.
+        print("[FAIL] Clash/Mihomo YAML 或代理组结构无效", file=sys.stderr)
+        return 1
+    print("[PASS] Clash/Mihomo YAML 与动态代理组结构有效")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

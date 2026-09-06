@@ -76,7 +76,7 @@ example -> 用户一次确认 -> .local/deployment.yaml
 
 ## 版本策略
 
-仓库固定 v12.3.3，原因是四个补丁包含上游文件上下文，必须与精确源码匹配。应用器会：
+仓库固定 v12.3.3，原因是补丁包含上游文件上下文，必须与精确源码匹配。应用器会：
 
 1. 同时校验 `/opt/hiddify-manager/VERSION` 与实际安装的 `hiddifypanel` Python 包版本；
 2. 节点前缀与订阅名从 Hiddify 配置动态读取；
@@ -87,6 +87,8 @@ example -> 用户一次确认 -> .local/deployment.yaml
 升级不是普通配置变更，而是新兼容性工作；见 `docs/UPGRADING.md`。
 
 ## 默认方案
+
+Clash/Mihomo 订阅只生成两个代理组：`PROXY`（select）可选择 `AUTO` 或任意实际节点；`AUTO`（url-test）直接测试实际节点，不再嵌套 automatic/sequential/auto。延迟测试间隔 300 秒、切换容差 100ms，启用 lazy；这是延迟择优，不是带宽测速或多节点串联。节点名称和数量由已启用协议动态生成，不固定为某个人的三个节点。该代理组结构不适用于 Shadowrocket 通用订阅。
 
 默认 Oregon、参考 $7 的 1GB/2TB 档、3 × 500GB/月、Reality + Hysteria2 和 sslip.io，是为了减少首次部署决策，不是产品限制。AWS 区域流量包和超额单价不同且会调整，因此最终成本字段必须来自创建时控制台。
 

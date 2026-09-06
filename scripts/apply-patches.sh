@@ -83,7 +83,10 @@ apply_one() {
   while IFS= read -r relative_file; do
     backup_file="$BACKUP_DIR/$relative_file"
     mkdir -p "$(dirname "$backup_file")" || fail "无法创建备份目录"
-    cp -p "$SITE_PACKAGES/$relative_file" "$backup_file" || fail "备份失败: $relative_file"
+    # 多个补丁会修改同一模板，只保存本次运行前的原始文件。
+    if [ ! -f "$backup_file" ]; then
+      cp -p "$SITE_PACKAGES/$relative_file" "$backup_file" || fail "备份失败: $relative_file"
+    fi
   done < "$targets_file"
 
   if ! (cd "$SITE_PACKAGES" && patch -p1 < "$patch_file") >"$WORK_DIR/apply.log" 2>&1; then
@@ -105,6 +108,12 @@ if need_patch "hiddifypanel/hutils/proxy/shared.py" "自定义节点名"; then
   apply_one "friendly-node-names.patch"
 else
   echo "[SKIP] 节点命名补丁已存在"
+fi
+
+if need_patch "hiddifypanel/panel/user/templates/clash_config.yml" "vpn-agent: simple-groups-v1"; then
+  apply_one "clash-proxy-groups.patch"
+else
+  echo "[SKIP] 简化代理组补丁已存在"
 fi
 
 if need_patch "hiddifypanel/panel/user/templates/clash_config.yml" "国内直连规则"; then

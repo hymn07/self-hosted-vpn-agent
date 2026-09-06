@@ -81,6 +81,8 @@ if missing:
     raise SystemExit(f"configure-protocols.py 引用了不存在的 ConfigEnum: {missing}")
 PY
 
+"$PYTHON_BIN" "$ROOT/tests/verify_patch_application.py" "$UPSTREAM_DIR"
+
 for patch_file in "$ROOT"/patches/*.patch; do
   patch -d "$UPSTREAM_DIR" -p1 --dry-run <"$patch_file"
 done
@@ -94,6 +96,8 @@ if [ "$OWNS_UPSTREAM" = "true" ]; then
     "$UPSTREAM_DIR/hiddifypanel/hutils/proxy/shared.py" \
     "$UPSTREAM_DIR/hiddifypanel/hutils/proxy/clash.py" \
     "$UPSTREAM_DIR/hiddifypanel/panel/user/user.py"
+  "$PYTHON_BIN" "$ROOT/tests/render_clash_template.py" \
+    "$UPSTREAM_DIR/hiddifypanel/panel/user/templates/clash_config.yml"
 fi
 
 echo "全部 patch 可应用到 HiddifyPanel v12.3.3"

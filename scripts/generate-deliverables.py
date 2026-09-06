@@ -128,6 +128,7 @@ def main() -> int:
             "- Windows / macOS：在 Clash Verge Rev 的订阅页粘贴 Mihomo / Clash 链接并启用系统代理。",
             "- Android：在 Mihomo 系客户端新增 URL 配置并粘贴 Mihomo / Clash 链接。",
             "- iPhone：在 Shadowrocket 新增 Subscribe，粘贴通用链接并更新订阅。",
+            "- Clash/Mihomo：在 PROXY 中选 AUTO 可按延迟自动择优，也可直接选一个节点；AUTO 不是带宽测速。",
             "",
             "## 故障处理",
             "",

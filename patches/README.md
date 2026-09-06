@@ -28,6 +28,7 @@ sudo bash /opt/vpn-deploy/scripts/apply-patches.sh \
 | `hiddify-12.3.3-adminuser.patch` | 修复特定 AdminUser AttributeError 导致的面板 500 |
 | `friendly-node-names.patch` | 使用配置的通用前缀生成 Reality/Hysteria2 节点名 |
 | `clash-cn-rules.patch` | 为 Mihomo/Clash 订阅加入私网与中国 IP 直连规则 |
+| `clash-proxy-groups.patch` | 简化为 PROXY 手动选择与 AUTO 延迟测试；节点列表动态生成 |
 | `subscription-customization.patch` | 使用配置的订阅名，并建议客户端每 24 小时更新 |
 
 ## 回滚
