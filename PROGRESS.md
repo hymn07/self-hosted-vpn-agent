@@ -2,6 +2,11 @@
 
 ## ✅ 已完成
 
+### 订阅命名补丁跨平台兼容 - 2026-09-06
+
+- 做了什么：从固定 HiddifyPanel v12.3.3 源码重新生成订阅命名补丁的匹配上下文，修复 GitHub Ubuntu CI 在严格模式下无法应用的问题。
+- 实现要点：补丁加入函数签名和 `return resp` 等明确上下文，继续使用 `--fuzz=0`，不通过放宽模糊匹配掩盖跨平台差异；分别使用 macOS BSD patch 与 Ubuntu GNU patch 验证。
+
 ### 通用域名分流与客户端验收 - 2026-09-06
 
 - 做了什么：在原国内直连补丁后增量加入 Loyalsoldier private/direct/proxy，使用 domain/yaml 并优先于 GeoIP；不添加单站点生产规则。增加独立客户端运行时加载及七项 HTTPS 连接验收，交付报告区分服务器验证与客户端待测。

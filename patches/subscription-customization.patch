@@ -4,7 +4,7 @@
 
 --- a/hiddifypanel/panel/user/user.py	2026-08-29 00:00:00.000000000 +0330
 +++ b/hiddifypanel/panel/user/user.py	2026-08-29 00:00:00.000000000 +0330
-@@ -455,8 +455,10 @@
+@@ -455,10 +455,12 @@ def add_headers(res, c, mimetype="text/plain"):
  
      if hconfig(ConfigEnum.branding_site):
          resp.headers['support-url'] = hconfig(ConfigEnum.branding_site)
@@ -17,4 +17,6 @@
  
 -    resp.headers['profile-title'] = 'base64:' + hutils.encode.do_base_64(c['profile_title'])
 +    resp.headers['profile-title'] = 'base64:' + hutils.encode.do_base_64(_profile_title)
+ 
+     return resp
  
