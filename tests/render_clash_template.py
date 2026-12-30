@@ -1,4 +1,5 @@
 """Render the patched upstream Jinja template with synthetic deployment data."""
+import ast
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -15,17 +16,32 @@ class Enum:
         return key
 
 
+def load_clash_helpers(path):
+    # Run the patched upstream functions, replacing only the database and conversion.
+    source = Path(path).parents[3] / "hutils/proxy/clash.py"
+    tree = ast.parse(source.read_text())
+    tree.body = [fn for fn in tree.body if isinstance(fn, ast.FunctionDef)
+                 and fn.name in {"get_clash_config_names", "get_all_clash_configs"}]
+    proxy = SimpleNamespace(get_valid_proxies=lambda domains: domains)
+    namespace = dict(Domain=object, yaml=yaml, to_clash=lambda info, _: info,
+                     hutils=SimpleNamespace(proxy=proxy))
+    exec(compile(tree, str(source), "exec"), namespace)
+    return SimpleNamespace(**namespace)
+
+
 def check_template(path):
+    clash = load_clash_helpers(path)
     template = jinja2.Environment(undefined=jinja2.StrictUndefined).from_string(Path(path).read_text())
     for names in (["Example Reality"], ["HY2 A", "HY2 B"], ["Region: 节点", "Other", "Third", "Fourth"]):
         for country in ("UN", "zh"):
             values = {"country": country, "telegram_fakedomain": "example.org", "proxy_path": "example", "utls": "chrome"}
-            clash = SimpleNamespace(
-                get_clash_config_names=lambda *_: yaml.safe_dump(names, allow_unicode=True).strip(),
-                get_all_clash_configs=lambda *_: yaml.safe_dump({"proxies": [{"name": n, "type": "vless"} for n in names]}, allow_unicode=True),
-            )
+            nodes = [{"name": n, "type": "hysteria2"} for n in names]
+            if len(names) == 1 or len(names) > 2:
+                for node in nodes[1::2] or nodes:
+                    node.update({"type": "vless", "reality-opts": {"public-key": "example"}})
+            nodes.append({"name": "unsupported", "msg": "skipped"})
             output = template.render(typ="all", meta_or_normal="meta", domain="vpn.example.com",
-                domains=[], direct_host="vpn.example.com", external_ip="192.0.2.1", user=SimpleNamespace(uuid="example"),
+                domains=nodes, direct_host="vpn.example.com", external_ip="192.0.2.1", user=SimpleNamespace(uuid="example"),
                 mode="all", hash="example", phttp=80, ptls=443, port=443, hconfigs=values, hconfig=values.get,
                 ConfigEnum=Enum(), link_maker=SimpleNamespace(clash=clash))
             validate_groups(yaml.safe_load(output))

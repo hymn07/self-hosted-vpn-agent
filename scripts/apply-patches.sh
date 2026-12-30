@@ -44,18 +44,29 @@ WORK_DIR="$(mktemp -d)" || fail "无法创建临时目录"
 BACKUP_ROOT="$HIDDIFY_ROOT/vpn-agent-backups"
 mkdir -p "$BACKUP_ROOT" || fail "无法创建备份根目录"
 BACKUP_DIR="$(mktemp -d "$BACKUP_ROOT/$(date +%Y%m%d-%H%M%S)-XXXXXX")" || fail "无法创建独立备份目录"
+RESTART_ATTEMPTED=false
 cleanup() {
+  if [ "$?" -ne 0 ]; then
+    rollback_all || echo "[FAIL] 恢复不完整，请检查 $BACKUP_DIR" >&2
+    if [ "$RESTART_ATTEMPTED" = true ]; then
+      systemctl restart hiddify-panel || echo "[FAIL] 恢复后面板重启失败" >&2
+    fi
+  fi
   rm -rf "$WORK_DIR"
 }
-trap cleanup EXIT
 
 rollback_all() {
-  local backup_file relative_file
+  local backup_file relative_file destination rc=0
   [ -d "$BACKUP_DIR" ] || return 0
   while IFS= read -r -d '' backup_file; do
     relative_file="${backup_file#"$BACKUP_DIR/"}"
-    cp -p "$backup_file" "$SITE_PACKAGES/$relative_file" || return 1
+    case "$relative_file" in
+      xray/*|singbox/*) destination="$HIDDIFY_ROOT" ;;
+      *) destination="$SITE_PACKAGES" ;;
+    esac
+    cp -p "$backup_file" "$destination/$relative_file" || rc=1
   done < <(find "$BACKUP_DIR" -type f -print0)
+  return "$rc"
 }
 
 need_patch() {
@@ -64,7 +75,7 @@ need_patch() {
 }
 
 apply_one() {
-  local patch_name="$1" patch_file="$PATCH_DIR/$1"
+  local patch_name="$1" patch_file="${2:-$PATCH_DIR/$1}" target_root="${3:-$SITE_PACKAGES}"
   local targets_file="$WORK_DIR/$1.targets"
   local relative_file backup_file
   echo "--- 应用 $patch_name ---"
@@ -73,12 +84,11 @@ apply_one() {
   sed -n 's|^--- a/\([^[:space:]]*\).*|\1|p' "$patch_file" > "$targets_file"
   [ -s "$targets_file" ] || fail "$patch_name 没有目标文件"
   while IFS= read -r relative_file; do
-    [ -f "$SITE_PACKAGES/$relative_file" ] || fail "$patch_name 目标不存在: $relative_file"
+    [ -f "$target_root/$relative_file" ] || fail "$patch_name 目标不存在: $relative_file"
   done < "$targets_file"
 
-  if ! (cd "$SITE_PACKAGES" && patch --batch --forward --fuzz=0 -p1 --dry-run < "$patch_file") >"$WORK_DIR/dry-run.log" 2>&1; then
+  if ! (cd "$target_root" && patch --batch --forward --fuzz=0 -p1 --dry-run < "$patch_file") >"$WORK_DIR/dry-run.log" 2>&1; then
     tail -10 "$WORK_DIR/dry-run.log" >&2
-    rollback_all || true
     fail "$patch_name dry-run 失败；停止，不继续应用其他补丁"
   fi
 
@@ -87,18 +97,26 @@ apply_one() {
     mkdir -p "$(dirname "$backup_file")" || fail "无法创建备份目录"
     # 多个补丁会修改同一模板，只保存本次运行前的原始文件。
     if [ ! -f "$backup_file" ]; then
-      cp -p "$SITE_PACKAGES/$relative_file" "$backup_file" || fail "备份失败: $relative_file"
+      if ! cp -p "$target_root/$relative_file" "$WORK_DIR/saved" ||
+        ! mv "$WORK_DIR/saved" "$backup_file"; then
+        fail "备份失败: $relative_file"
+      fi
     fi
   done < "$targets_file"
 
-  if ! (cd "$SITE_PACKAGES" && patch --batch --forward --fuzz=0 -p1 < "$patch_file") >"$WORK_DIR/apply.log" 2>&1; then
+  if ! (cd "$target_root" && patch --batch --forward --fuzz=0 -p1 < "$patch_file") >"$WORK_DIR/apply.log" 2>&1; then
     tail -10 "$WORK_DIR/apply.log" >&2
-    rollback_all || true
-    fail "$patch_name 应用失败，已尝试恢复本次运行的全部补丁"
+    fail "$patch_name 应用失败"
   fi
   PASS=$((PASS + 1))
   echo "[PASS] $patch_name"
 }
+
+trap cleanup EXIT
+echo "备份目录: $BACKUP_DIR"
+ASSET_PATCH="$WORK_DIR/manager-assets.patch"
+"$PYTHON_BIN" "$SCRIPT_DIR/asset_routes.py" "$HIDDIFY_ROOT" >"$ASSET_PATCH" ||
+  fail "Manager 路由模板未通过校验，未修改任何文件"
 
 if need_patch "hiddifypanel/models/admin.py" "兼容 User 接口"; then
   apply_one "hiddify-12.3.3-adminuser.patch"
@@ -130,7 +148,6 @@ else
   # 有标记但被手工改坏（例如 domain 改回 classical）时不能静默跳过。
   if ! (cd "$SITE_PACKAGES" && patch --batch --fuzz=0 -R -p1 --dry-run \
     < "$PATCH_DIR/clash-domain-rules.patch") >"$WORK_DIR/domain-check.log" 2>&1; then
-    rollback_all || true
     fail "域名规则补丁标记存在但内容不匹配；保留自定义模板并人工核对"
   fi
   echo "[SKIP] 域名规则集补丁已存在且内容匹配"
@@ -142,11 +159,22 @@ else
   echo "[SKIP] 订阅自定义补丁已存在"
 fi
 
+if need_patch "hiddifypanel/panel/user/templates/clash_config.yml" "vpn-agent: stable-fallback-v1"; then
+  apply_one "clash-stable-fallback.patch"
+elif ! (cd "$SITE_PACKAGES" && patch --batch --fuzz=0 -R -p1 --dry-run \
+    < "$PATCH_DIR/clash-stable-fallback.patch") >"$WORK_DIR/fallback-check.log" 2>&1; then
+  fail "AUTO 补丁标记存在但模板或节点排序代码不匹配"
+fi
+
+if [ -s "$ASSET_PATCH" ]; then
+  apply_one "manager-assets.patch" "$ASSET_PATCH" "$HIDDIFY_ROOT"
+  echo "请按部署指南运行 apply_configs 生成实际路由"
+fi
+
 if [ "$PASS" -gt 0 ]; then
+  RESTART_ATTEMPTED=true
   if ! systemctl restart hiddify-panel; then
-    rollback_all || true
-    systemctl restart hiddify-panel || true
-    fail "hiddify-panel 重启失败，已尝试恢复本次运行的全部补丁"
+    fail "hiddify-panel 重启失败"
   fi
   sleep 4
 fi

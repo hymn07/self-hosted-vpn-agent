@@ -127,7 +127,7 @@ sudo bash /opt/vpn-deploy/scripts/apply-patches.sh \
   /opt/vpn-deploy/deployment.yaml
 ```
 
-脚本会校验精确版本、渲染已确认的节点/订阅命名、先 dry-run、按时间戳备份，再应用。任一失败立即停止。
+脚本核对 Panel 版本及 Manager 两份路由模板的校验值，逐项试应用并备份原件。遇到手工修改过的未知模板时停止并核对差异。服务器路由要等下方的 `apply_configs` 才会生效。标准部署使用 `country=UN` 且 WARP 关闭，如用户已有其他路由策略，先确认兼容性，保留原策略。
 
 ### 4.2 域名、协议和账户
 
@@ -187,7 +187,7 @@ sudo bash /opt/vpn-deploy/scripts/verify-subscription.sh \
   /opt/vpn-deploy/deployment.yaml
 ```
 
-两者必须零失败，健康检查还会确认配置要求的 swap 已启用。再从 Agent 本机确认 TCP 22/80/443 可达，并让用户确认 Lightsail 规则与配置一致：没有数据库、Redis、9000 等额外端口，且仅在启用 Hysteria2 时开放 UDP 35952-35953。UDP 可达性不能仅靠普通 TCP 扫描推断。
+两者必须零失败，健康检查还会确认配置要求的 swap 已启用，并核对已启用协议生成的静态资源路由。再从 Agent 本机确认 TCP 22/80/443 可达，并让用户确认 Lightsail 规则与配置一致：没有数据库、Redis、9000 等额外端口，且仅在启用 Hysteria2 时开放 UDP 35952-35953。UDP 可达性不能仅靠普通 TCP 扫描推断。
 
 如果面板、订阅和全部协议节点在此前可用后同时变慢或超时，先在服务器运行只读诊断：
 
@@ -199,7 +199,7 @@ sudo bash /opt/vpn-deploy/scripts/diagnose-resources.sh "24 hours ago"
 
 ## Phase 7：生成并下载交付物
 
-交付前，若已导入 Clash/Mihomo 订阅，在 Agent 本机按 [客户端分流验收](CLIENT_ROUTING.md) 运行 `verify-clash-runtime.py`，确认 provider 非零；加 `--probe` 核对实际连接命中。没有客户端或 controller 条件时记录客户端验收 PENDING，不影响生成部署资料，但不得宣称客户端分流已通过。这不代表 Shadowrocket 分流已验证。
+交付前，若已导入 Clash/Mihomo 订阅，在 Agent 本机按 [客户端分流验收](CLIENT_ROUTING.md) 运行 `verify-clash-runtime.py`，确认 provider 非零；加 `--probe` 核对实际连接命中和 Google 图标字体下载。没有客户端或 controller 条件时记录客户端验收 PENDING，不影响生成部署资料，但不得宣称客户端分流已通过。这不代表 Shadowrocket 分流已验证。
 
 服务器上：
 

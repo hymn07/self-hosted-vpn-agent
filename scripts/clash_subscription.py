@@ -29,11 +29,13 @@ def validate_groups(config):
     select, auto = by_name["PROXY"], by_name["AUTO"]
     if select.get("type") != "select" or select.get("proxies") != ["AUTO", *names]:
         raise ValueError("PROXY 应可选择 AUTO 和全部实际节点")
-    if auto.get("type") != "url-test" or auto.get("proxies") != names:
-        raise ValueError("AUTO 应直接测试全部实际节点，不嵌套其他组")
-    if (auto.get("url") != "http://cp.cloudflare.com" or auto.get("interval") != 300
-            or auto.get("tolerance") != 100 or auto.get("lazy") is not True):
-        raise ValueError("AUTO 测试参数不符合订阅模板")
+    ordered = sorted(proxies, key=lambda proxy: "reality-opts" not in proxy)
+    if auto.get("type") != "fallback" or auto.get("proxies") != [p["name"] for p in ordered]:
+        raise ValueError("AUTO 应优先选择 Reality，按顺序回退到其他实际节点")
+    if (auto.get("url") != "https://www.gstatic.com/generate_204" or auto.get("interval") != 60
+            or auto.get("timeout") != 5000 or auto.get("max-failed-times") != 5
+            or auto.get("lazy") is not False or "tolerance" in auto):
+        raise ValueError("AUTO 检测参数不符合订阅模板")
     if not isinstance(config.get("rules"), list) or not config["rules"]:
         raise ValueError("Clash 配置缺少非空 rules 列表")
 

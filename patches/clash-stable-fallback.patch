@@ -1,0 +1,51 @@
+# SPDX-License-Identifier: CC-BY-NC-SA-4.0
+# Derived from HiddifyPanel v12.3.3 (cf2e60de038c7d658d2bf4b2d84c7b433e3c918d).
+# Apply after clash-proxy-groups.patch. Keep the manual list in upstream order.
+
+--- a/hiddifypanel/hutils/proxy/clash.py
++++ b/hiddifypanel/hutils/proxy/clash.py
+@@ -4,14 +4,16 @@
+ # https://wiki.metacubex.one/en/
+ 
+ 
+-def get_clash_config_names(meta_or_normal, domains: list[Domain]):
++def get_clash_config_names(meta_or_normal, domains: list[Domain], reality_first=False):
+     allp = []
++    preferred = []
+     for pinfo in hutils.proxy.get_valid_proxies(domains):
+         clash = to_clash(pinfo, meta_or_normal)
+         if 'msg' not in clash:
+-            allp.append(clash['name'])
++            target = preferred if reality_first and 'reality-opts' in clash else allp
++            target.append(clash['name'])
+ 
+-    return yaml.dump(allp, sort_keys=False)
++    return yaml.dump(preferred + allp, sort_keys=False)
+ 
+ 
+ def get_all_clash_configs(meta_or_normal, domains: list[Domain]):
+--- a/hiddifypanel/panel/user/templates/clash_config.yml
++++ b/hiddifypanel/panel/user/templates/clash_config.yml
+@@ -54,14 +54,16 @@
+       - AUTO
+       {{link_maker.clash.get_clash_config_names(meta_or_normal,domains)|indent(6)}}
+ 
++  # vpn-agent: stable-fallback-v1
+   - name: AUTO
+-    type: url-test
++    type: fallback
+     proxies:
+-      {{link_maker.clash.get_clash_config_names(meta_or_normal,domains)|indent(6)}}
+-    url: http://cp.cloudflare.com
+-    interval: 300
+-    tolerance: 100
+-    lazy: true
++      {{link_maker.clash.get_clash_config_names(meta_or_normal,domains,reality_first=True)|indent(6)}}
++    url: https://www.gstatic.com/generate_204
++    interval: 60
++    timeout: 5000
++    max-failed-times: 5
++    lazy: false
+ 
+ {{link_maker.clash.get_all_clash_configs(meta_or_normal,domains)}}
+ 

@@ -5,8 +5,10 @@ No configuration reload, provider update, or unrelated connection inspection out
 Controller credentials are read from the local running YAML, never command arguments.
 """
 import argparse
+import http.client
 import ipaddress
 import json
+import re
 import socket
 import ssl
 import sys
@@ -22,7 +24,8 @@ def check_providers(providers):
         p = providers.get(name, {})
         count = p.get("ruleCount")
         if (p.get("behavior") != "Domain" or p.get("format") != "YamlRule"
-                or p.get("vehicleType") != "HTTP" or type(count) is not int or count <= 0):
+                or p.get("vehicleType") != "HTTP" or not isinstance(count, int)
+                or isinstance(count, bool) or count <= 0):
             raise ValueError("域名 provider 未正确加载：" + name)
     return {n: providers[n]["ruleCount"] for n in ("private", "direct", "proxy")}
 
@@ -45,7 +48,7 @@ class Controller:
             return json.load(response)
 
 
-def probe(controller, port, host, expected_rule, expected_payload, outbound):
+def probe(controller, port, host, expected_rule, expected_payload, outbound, path=None):
     sock = None
     try:
         sock = socket.create_connection(("127.0.0.1", port), timeout=15)
@@ -68,16 +71,44 @@ def probe(controller, port, host, expected_rule, expected_payload, outbound):
         c = matches[0]
         if c.get("rule") != expected_rule or c.get("rulePayload", "") != expected_payload or outbound not in c.get("chains", []):
             raise ValueError("实际规则或出站与预期不符")
+        if path is not None:
+            request = (f"GET {path} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n"
+                       "User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+                       "(KHTML, like Gecko) Chrome/131.0 Safari/537.36\r\n\r\n")
+            return fetch_asset(sock, request, host)
         print(f"[PASS] {host}: {expected_rule}({expected_payload}) → {outbound}; TLS verified")
     finally:
         if sock is not None:
             sock.close()
 
 
+def fetch_asset(sock, request, host):
+    sock.sendall(request.encode("ascii"))
+    with http.client.HTTPResponse(sock) as response:
+        response.begin()
+        if response.status != 200:
+            raise ValueError(f"{host} HTTP {response.status}")
+        return response.read(4 * 1024 * 1024 + 1)
+
+
+def probe_font(controller, port):
+    css = probe(controller, port, "fonts.googleapis.com", "RuleSet", "proxy", "PROXY",
+                "/css2?family=Material+Symbols+Outlined")
+    # Only accept a fixed host and a relative font path. Do not follow redirects.
+    match = re.search(re.escape(b"https://fonts.gstatic.com") + rb"(/s/materialsymbolsoutlined/[a-zA-Z0-9._/-]+[.]woff2)\)", css)
+    if not match or b".." in match[1]:
+        raise ValueError("未找到图标字体")
+    font = probe(controller, port, "fonts.gstatic.com", "RuleSet", "proxy", "PROXY", match[1].decode("ascii"))
+    if (not 48 <= len(font) <= 4 * 1024 * 1024 or not font.startswith(b"wOF2")
+            or int.from_bytes(font[8:12], "big") != len(font)):
+        raise ValueError("WOFF2 文件无效或不完整")
+    print("[PASS] Google 图标字体样式和 WOFF2 下载通过")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("runtime_config", help="本机 Mihomo 实际运行的 YAML 路径，不是服务器 deployment.yaml")
-    parser.add_argument("--probe", action="store_true", help="经当前 mixed-port 建立七个新的 HTTPS 测试连接")
+    parser.add_argument("--probe", action="store_true", help="检查分流样本并下载 Google 图标字体")
     parser.add_argument("--fallback-domain", default="example.com", help="用于 MATCH 测试的未收录且 HTTPS 可用域名")
     args = parser.parse_args()
     try:
@@ -90,7 +121,7 @@ def main():
             print("[PENDING] 仅验证规则加载；实际连接命中与网页体验尚未验收")
             return 0
         port = config.get("mixed-port")
-        if type(port) is not int or not 0 < port < 65536:
+        if not isinstance(port, int) or isinstance(port, bool) or not 0 < port < 65536:
             raise ValueError("运行配置缺少有效 mixed-port")
         host = args.fallback_domain
         if not host or any(ch not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-" for ch in host):
@@ -106,6 +137,11 @@ def main():
                 # Never print API responses, subscription secrets, or other browsing metadata.
                 print(f"[FAIL] {case[0]}: 连接、TLS 或实际规则命中未通过", file=sys.stderr)
                 failures += 1
+        try:
+            probe_font(controller, port)
+        except Exception:
+            print("[FAIL] Google 图标字体的实际分流、TLS 或资源下载未通过", file=sys.stderr)
+            failures += 1
         return 1 if failures else 0
     except Exception:
         print("[FAIL] 运行配置、controller 访问或规则集加载检查未通过；不要据此修改服务器", file=sys.stderr)

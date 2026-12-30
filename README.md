@@ -16,7 +16,7 @@
 
 服务器运行在你自己的 AWS 账号中，用户和订阅由你管理，流量不会经过项目维护者的服务器。
 
-Clash/Mihomo 订阅提供简洁的手动选择与自动延迟择优，并使用维护中的域名规则集分流。Agent 会区分订阅检查与客户端实测；详见 [代理组与分流验收](docs/CLIENT_ROUTING.md)。这不改变 Shadowrocket 的通用订阅格式。
+在 Clash/Mihomo 里，选 `AUTO` 就能在节点不可用时自动切换，也可以手动指定节点。订阅会按域名分流。详见[节点选择和分流检查](docs/CLIENT_ROUTING.md)。Shadowrocket 使用通用订阅。
 
 ## 你需要准备什么？
 

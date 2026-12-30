@@ -4,7 +4,9 @@
 
 ## 代理组
 
-`PROXY`（select）可选择 `AUTO` 或任意实际节点。`AUTO`（url-test）直接测试实际节点，间隔 300 秒、切换容差 100ms、启用 lazy，不嵌套 automatic/sequential/auto。节点名称和数量动态生成，不固定地区或三个节点。url-test 是延迟择优，不是带宽测速或多节点串联。
+Clash/Mihomo 订阅只生成两个组。在 `PROXY` 中可以手动指定节点，或选择 `AUTO`（fallback）。AUTO 优先使用可用的 Reality 节点，再按顺序尝试其他节点。排序依据是协议字段，同类节点保留订阅原顺序。仅启用一种协议也能使用。单节点没有备用线路。
+
+AUTO 每 60 秒通过各节点请求一次 `https://www.gstatic.com/generate_204`，单次超时 5 秒，空闲时也检测。短时间内多次拨号失败还可触发额外检查（`max-failed-times: 5`）。探测会产生少量流量，目标站故障可能影响所有检测结果。切换影响新连接，已有长连接断开后仍需应用重连。
 
 ## 分流
 
@@ -31,13 +33,14 @@
    python3 scripts/verify-clash-runtime.py /path/to/running-config.yaml --probe
    ```
 
-   脚本建立七个新的 HTTPS 测试连接，按源端口识别本次连接，核对 rule/chain 并严格验证 TLS；不重载配置、不更新 provider、不关闭用户其他连接。产生少量测试流量，完成后再由用户打开网页确认体验。
+   脚本检查下表中的分流样本，并通过本机代理下载 Google 图标样式与字体。按源端口核对本次连接的规则和出站，严格验证 TLS，检查 WOFF2 文件头与长度。测试会产生少量流量，保留现有配置和连接。最后打开网页确认图标显示。
 
 | 样本 | 预期 |
 |---|---|
 | www.linkedin.com / www.google.com / github.com | RuleSet(proxy) → PROXY |
 | www.baidu.com / www.bilibili.com | RuleSet(direct) → DIRECT |
 | www.gov.cn | RuleSet(direct) → DIRECT，验证普通 .cn 直连 |
+| fonts.googleapis.com / fonts.gstatic.com | RuleSet(proxy) → PROXY，样式和图标字体均下载成功 |
 | example.com | MATCH → PROXY |
 
 样本不会成为生产单站点规则。若 example.com 将来被收录，用 `--fallback-domain` 指定另一个未收录、国外且 HTTPS 可用的域名。失败时先区分 DNS、TLS、目标站点、节点可用性与分流错误，不自动修改服务器。
@@ -46,7 +49,7 @@
 
 ## 旧部署与回滚
 
-保留 `clash-cn-rules.patch` 基础补丁，之后增量应用 `clash-domain-rules.patch`。按标准流程上传新 scripts/patches，运行 apply-patches.sh，再更新客户端订阅并验证。新规则使用独立标记；已有标记但内容不符时停止，不能静默跳过。
+保留 `clash-cn-rules.patch` 基础补丁，之后增量应用 `clash-domain-rules.patch`。按标准流程上传新 scripts/patches，运行 `apply-patches.sh`，按[部署指南 Phase 4](DEPLOYMENT_GUIDE.md#phase-4补丁与配置) 的步骤运行 `apply_configs` 使服务器路由生效。健康检查和订阅检查通过后，更新客户端订阅，确认 AUTO 显示为 fallback。若客户端有本机覆写脚本，核对实际生效的代理组。新规则使用独立标记；已有标记但内容不符时停止，不能静默跳过。
 
 多个补丁修改同一模板时只备份本次运行前的原件；每次备份目录独立，同秒重跑也不混用。未知手工模板冲突时停止，不覆盖整份模板。回滚方式见 patches/README.md。
 

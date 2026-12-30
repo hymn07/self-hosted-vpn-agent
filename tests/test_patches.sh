@@ -81,7 +81,18 @@ if missing:
     raise SystemExit(f"configure-protocols.py 引用了不存在的 ConfigEnum: {missing}")
 PY
 
-"$PYTHON_BIN" "$ROOT/tests/verify_patch_application.py" "$UPSTREAM_DIR"
+MANAGER_DIR="${2:-$TEMP_DIR/manager}"
+if [ -z "${2:-}" ]; then
+  manager_sha="736aae99a68aab63568c515147a871d2723f18c7"
+  for engine in xray singbox; do
+    target="$engine/configs/03_routing.json.j2"
+    mkdir -p "$MANAGER_DIR/$engine/configs"
+    curl -fsSL --retry 3 --max-time 30 \
+      "https://raw.githubusercontent.com/hiddify/Hiddify-Manager/$manager_sha/$target" \
+      -o "$MANAGER_DIR/$target"
+  done
+fi
+"$PYTHON_BIN" "$ROOT/tests/verify_patch_application.py" "$UPSTREAM_DIR" "$MANAGER_DIR"
 
 if [ "$OWNS_UPSTREAM" = "true" ]; then
   # 字典序确保 cn 基础补丁先于 domain 增量补丁；每次先 dry-run 再应用。

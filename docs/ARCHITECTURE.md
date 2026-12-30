@@ -88,7 +88,9 @@ example -> 用户一次确认 -> .local/deployment.yaml
 
 ## 默认方案
 
-Clash/Mihomo 订阅只生成两个代理组：`PROXY`（select）可选择 `AUTO` 或任意实际节点；`AUTO`（url-test）直接测试实际节点，不再嵌套 automatic/sequential/auto。延迟测试间隔 300 秒、切换容差 100ms，启用 lazy；这是延迟择优，不是带宽测速或多节点串联。节点名称和数量由已启用协议动态生成，不固定为某个人的三个节点。该代理组结构不适用于 Shadowrocket 通用订阅。
+Clash/Mihomo 订阅只生成两个组。在 `PROXY` 中可以手动指定节点，或选择 `AUTO`（fallback）。AUTO 优先使用可用的 Reality 节点，再按顺序尝试其他节点。排序依据是协议字段，同类节点保留订阅原顺序。仅启用一种协议也能使用。单节点没有备用线路。
+
+Manager 12.3.3 的地区域名表会同时收录部分 Google 静态资源。在 `country=UN` 且 `warp_mode=disable` 时，Xray 和 Sing-box 在内网与地区 IP 限制之后、地区域名过滤之前，允许访问 `gstatic.com` 及其子域名和两个字体服务 `fonts.googleapis.com`、`fontfiles.googleapis.com`。客户端仍使用通用规则集。
 
 默认 Oregon、参考 $7 的 1GB/2TB 档、3 × 500GB/月、Reality + Hysteria2 和 sslip.io，是为了减少首次部署决策，不是产品限制。AWS 区域流量包和超额单价不同且会调整，因此最终成本字段必须来自创建时控制台。
 

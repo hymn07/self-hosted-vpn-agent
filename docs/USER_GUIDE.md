@@ -19,6 +19,8 @@ Shadowrocket:   https://<DOMAIN>/<CLIENT_PATH>/<USER_UUID>/auto/
 
 在 Clash Verge Rev 等 Mihomo 客户端的“订阅/配置”页面粘贴 `clashmeta/` 链接，更新并选中配置，然后启用系统代理。
 
+在 Clash/Mihomo 的 PROXY 组里选 AUTO，可在当前节点不可用时自动切换到备用节点。手动指定节点后，重新选择 AUTO 才能恢复自动切换。
+
 ### Android
 
 在 Mihomo 系客户端新建 URL 配置，粘贴 `clashmeta/` 链接，更新、选中并授予 VPN 权限。

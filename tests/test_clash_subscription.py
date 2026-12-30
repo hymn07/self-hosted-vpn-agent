@@ -13,8 +13,9 @@ def subscription(names=None):
         "proxies": [{"name": n, "type": "vless"} for n in names],
         "proxy-groups": [
             {"name": "PROXY", "type": "select", "proxies": ["AUTO", *names]},
-            {"name": "AUTO", "type": "url-test", "proxies": names,
-             "url": "http://cp.cloudflare.com", "interval": 300, "tolerance": 100, "lazy": True},
+            {"name": "AUTO", "type": "fallback", "proxies": names,
+             "url": "https://www.gstatic.com/generate_204", "interval": 60,
+             "timeout": 5000, "max-failed-times": 5, "lazy": False},
         ],
         "rules": ["MATCH,PROXY"],
     }
@@ -25,6 +26,14 @@ class GroupTests(unittest.TestCase):
         for names in (["Custom Reality"], ["HY2 A", "HY2 B"], ["Asia: 节点", "EU", "Other", "Fourth"]):
             validate_groups(subscription(names))
 
+    def test_order_by_protocol_not_name(self):
+        cfg = subscription(["Reality in name only", "custom", "third"])
+        cfg["proxies"][1]["reality-opts"] = {"public-key": "example"}
+        with self.assertRaises(ValueError):
+            validate_groups(cfg)
+        cfg["proxy-groups"][1]["proxies"] = ["custom", "Reality in name only", "third"]
+        validate_groups(cfg)
+
     def test_reject_nested_groups_missing_nodes_and_bad_names(self):
         original = subscription()
         for mutate in (
@@ -34,6 +43,12 @@ class GroupTests(unittest.TestCase):
             lambda c: c["proxies"][0].update(name="AUTO"),
             lambda c: c["proxies"][0].update(name=c["proxies"][1]["name"]),
             lambda c: c["proxy-groups"][1].update(tolerance=150),
+            lambda c: c["proxy-groups"][1].update(type="url-test"),
+            lambda c: c["proxy-groups"][1].update(lazy=True),
+            lambda c: c["proxy-groups"][1].update(interval=300),
+            lambda c: c["proxy-groups"][1].update(timeout=1),
+            lambda c: c["proxy-groups"][1].update(url="http://example.org"),
+            lambda c: c["proxy-groups"][1].pop("max-failed-times"),
         ):
             cfg = copy.deepcopy(original)
             mutate(cfg)

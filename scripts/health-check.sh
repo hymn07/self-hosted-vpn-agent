@@ -110,10 +110,14 @@ fi
 if [ "$EXPECT_REALITY" = "true" ]; then
   grep -ql "reality" "$HIDDIFY_ROOT"/xray/configs/*reality*.json 2>/dev/null
   check "Xray Reality 配置" $?
+  "$PYTHON_BIN" "$SCRIPT_DIR/asset_routes.py" "$HIDDIFY_ROOT" --check xray
+  check "Xray 静态资源路由与限制顺序" $?
 fi
 if [ "$EXPECT_HYSTERIA2" = "true" ]; then
   grep -ql "hysteria2" "$HIDDIFY_ROOT"/singbox/configs/*hysteria*.json 2>/dev/null
   check "Sing-box Hysteria2 配置" $?
+  "$PYTHON_BIN" "$SCRIPT_DIR/asset_routes.py" "$HIDDIFY_ROOT" --check singbox
+  check "Sing-box 静态资源路由与限制顺序" $?
 fi
 
 mem_avail="$(free -m | awk '/^Mem:/{print $7}')"
